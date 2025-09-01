@@ -1,0 +1,110 @@
+{
+  "name": "adkui-nextjs",
+  "version": "2.0.0",
+  "description": "ADKUI Next.js SDK - MCP-based frontend tool integration for ADK agents",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.mjs", 
+      "require": "./dist/server/index.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks/index.d.ts",
+      "import": "./dist/hooks/index.mjs",
+      "require": "./dist/hooks/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "examples/**/*"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint src --ext .ts,.tsx",
+    "lint:fix": "eslint src --ext .ts,.tsx --fix",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "clean": "rm -rf dist",
+    "example:weather": "cd examples/weather-dashboard && npm run dev",
+    "prepublishOnly": "npm run clean && npm run build && npm run test"
+  },
+  "keywords": [
+    "adkui",
+    "nextjs", 
+    "react",
+    "mcp",
+    "ai-agent",
+    "adk",
+    "frontend-tools",
+    "model-context-protocol",
+    "typescript",
+    "hooks",
+    "sdk",
+    "ai-tools",
+    "gemini",
+    "google-adk"
+  ],
+  "author": {
+    "name": "CyberChou",
+    "email": "cyberchou@example.com"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cyberchou/adkui-nextjs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cyberchou/adkui-nextjs/issues"
+  },
+  "homepage": "https://github.com/cyberchou/adkui-nextjs#readme",
+  "peerDependencies": {
+    "react": ">=16.8.0",
+    "next": ">=13.0.0"
+  },
+  "dependencies": {
+    "swr": "^2.2.4",
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0", 
+    "eslint": "^8.0.0",
+    "eslint-config-next": "^14.0.0",
+    "jest": "^29.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.0.0"
+  },
+  "tsup": {
+    "entry": {
+      "index": "src/index.ts",
+      "server/index": "src/server/index.ts",
+      "hooks/index": "src/hooks/index.ts"
+    },
+    "format": ["cjs", "esm"],
+    "dts": true,
+    "splitting": false,
+    "sourcemap": true,
+    "clean": true,
+    "external": ["react", "next"]
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "setupFilesAfterEnv": ["<rootDir>/jest.setup.js"],
+    "testPathIgnorePatterns": ["<rootDir>/dist/", "<rootDir>/node_modules/"]
+  }
+}
