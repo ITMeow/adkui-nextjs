@@ -1,0 +1,736 @@
+# ADKUI Next.js SDK - Complete LLM Guide
+# 面向 AI 模型的完整使用指南 (Claude Code, Cursor, Qwen 等)
+
+## OVERVIEW
+ADKUI Next.js SDK 是一个用于在 Next.js 应用中集成 ADK 智能体工具的库。
+通过 Model Context Protocol (MCP) 让前端组件能够被 AI 智能体调用。
+
+## KEY CONCEPT 核心概念
+- AI 智能体可以调用 Next.js 前端组件的函数
+- 使用一个 hook 就能定义工具: useADKUITool
+- 工具会自动注册到 MCP 服务器
+- 支持实时 UI 更新
+
+## INSTALLATION 安装
+```bash
+npm install adkui-nextjs
+# 或
+yarn add adkui-nextjs
+```
+
+## BASIC USAGE 基础用法
+
+### 1. 设置 Provider (必需)
+```tsx
+// app/layout.tsx (App Router) 或 _app.tsx (Pages Router)
+import { ADKUIProvider } from 'adkui-nextjs';
+
+export default function RootLayout({ children }) {
+  return (
+    <html>
+      <body>
+        <ADKUIProvider>
+          {children}
+        </ADKUIProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+### 2. 定义工具 (核心功能)
+```tsx
+// components/WeatherWidget.tsx
+'use client';
+
+import { useADKUITool } from 'adkui-nextjs';
+import { useState } from 'react';
+
+export default function WeatherWidget() {
+  const [weather, setWeather] = useState(null);
+
+  // 🔥 一个 hook 定义 AI 工具
+  useADKUITool('get_weather', {
+    description: 'Get weather for a city and update UI',
+    parameters: {
+      type: 'object',
+      properties: {
+        city: { type: 'string', description: 'City name' }
+      },
+      required: ['city']
+    },
+    execute: async ({ city }) => {
+      // 1. 获取数据
+      const response = await fetch(`/api/weather?city=${city}`);
+      const data = await response.json();
+      
+      // 2. 更新 UI 状态
+      setWeather(data);
+      
+      // 3. 返回给 AI 智能体
+      return `${city} weather: ${data.temperature}°C, ${data.condition}`;
+    }
+  });
+
+  return (
+    <div>
+      {weather ? (
+        <div className="weather-card">
+          <h3>{weather.city}</h3>
+          <p>{weather.temperature}°C</p>
+          <p>{weather.condition}</p>
+        </div>
+      ) : (
+        <p>等待 AI 智能体调用天气工具...</p>
+      )}
+    </div>
+  );
+}
+```
+
+### 3. 创建 MCP 服务器端点 (必需)
+```tsx
+// app/api/mcp/route.ts (App Router)
+import { handleMCPRequest } from 'adkui-nextjs/server';
+
+// 可选: 定义服务端工具
+const serverTools = {
+  get_weather: {
+    description: 'Get weather information',
+    parameters: {
+      type: 'object',
+      properties: {
+        city: { type: 'string', description: 'City name' }
+      },
+      required: ['city']
+    },
+    execute: async ({ city }) => {
+      // 服务端逻辑
+      return {
+        city,
+        temperature: Math.floor(Math.random() * 30) + 10,
+        condition: 'Sunny'
+      };
+    }
+  }
+};
+
+export async function POST(request) {
+  return handleMCPRequest(request, { tools: serverTools });
+}
+
+export async function GET() {
+  return Response.json({ status: 'MCP Server Ready' });
+}
+```
+
+### 4. Pages Router 版本
+```tsx
+// pages/api/mcp.ts (Pages Router)
+import { handleMCPRequest } from 'adkui-nextjs/server';
+
+const serverTools = {
+  // 同上
+};
+
+export default async function handler(req, res) {
+  if (req.method === 'POST') {
+    return handleMCPRequest(req, { tools: serverTools });
+  }
+  
+  if (req.method === 'GET') {
+    return res.json({ status: 'MCP Server Ready' });
+  }
+}
+```
+
+## ADVANCED PATTERNS 高级模式
+
+### 1. 批量定义工具
+```tsx
+import { useADKUITools } from 'adkui-nextjs';
+
+function Dashboard() {
+  const [todos, setTodos] = useState([]);
+  const [weather, setWeather] = useState(null);
+
+  useADKUITools({
+    add_todo: {
+      description: 'Add a new todo item',
+      parameters: {
+        type: 'object',
+        properties: {
+          task: { type: 'string', description: 'Task description' }
+        },
+        required: ['task']
+      },
+      execute: async ({ task }) => {
+        const newTodo = { id: Date.now(), task, completed: false };
+        setTodos(prev => [...prev, newTodo]);
+        return `Added todo: ${task}`;
+      }
+    },
+    
+    get_weather: {
+      description: 'Get weather and show weather card',
+      parameters: {
+        type: 'object',
+        properties: {
+          city: { type: 'string', description: 'City name' }
+        },
+        required: ['city']
+      },
+      execute: async ({ city }) => {
+        const data = await fetchWeather(city);
+        setWeather(data);
+        return `Weather for ${city}: ${data.temperature}°C`;
+      }
+    }
+  });
+
+  return (
+    <div>
+      <h1>AI Dashboard</h1>
+      
+      {/* Todo List */}
+      <div>
+        <h2>Todos</h2>
+        {todos.map(todo => (
+          <div key={todo.id}>{todo.task}</div>
+        ))}
+      </div>
+      
+      {/* Weather Card */}
+      {weather && (
+        <div>
+          <h2>Weather</h2>
+          <p>{weather.city}: {weather.temperature}°C</p>
+        </div>
+      )}
+    </div>
+  );
+}
+```
+
+### 2. 条件工具注册
+```tsx
+import { useConditionalTool } from 'adkui-nextjs';
+
+function AdminPanel({ user }) {
+  // 只有管理员可以使用的工具
+  useConditionalTool('delete_user', {
+    description: 'Delete a user (admin only)',
+    parameters: {
+      type: 'object',
+      properties: {
+        userId: { type: 'string', description: 'User ID to delete' }
+      },
+      required: ['userId']
+    },
+    execute: async ({ userId }) => {
+      await deleteUser(userId);
+      return `User ${userId} deleted`;
+    }
+  }, user?.role === 'admin'); // 条件
+
+  return <div>Admin Panel</div>;
+}
+```
+
+### 3. 监听工具调用事件
+```tsx
+import { useToolCallEvent } from 'adkui-nextjs';
+
+function NotificationBar() {
+  const [lastAction, setLastAction] = useState('');
+
+  // 监听特定工具的调用
+  useToolCallEvent('get_weather', (args, result) => {
+    setLastAction(`Weather checked for ${args.city}`);
+  });
+
+  // 监听所有工具调用
+  useToolCallEvent('*', (toolName, args, result) => {
+    console.log(`Tool ${toolName} was called with:`, args);
+  });
+
+  return (
+    <div className="notification-bar">
+      Last action: {lastAction}
+    </div>
+  );
+}
+```
+
+### 4. 获取统计信息
+```tsx
+import { useADKUIStats } from 'adkui-nextjs';
+
+function DebugPanel() {
+  const stats = useADKUIStats();
+
+  return (
+    <div>
+      <h3>ADKUI Status</h3>
+      <p>Initialized: {stats.initialized ? '✅' : '⏳'}</p>
+      <p>Total Tools: {stats.totalTools}</p>
+      <p>Registered Tools: {stats.registeredTools.join(', ')}</p>
+    </div>
+  );
+}
+```
+
+## REAL-WORLD EXAMPLES 实际应用示例
+
+### E-commerce Shopping Assistant 电商购物助手
+```tsx
+function ShoppingCart() {
+  const [cart, setCart] = useState([]);
+  const [total, setTotal] = useState(0);
+
+  useADKUITools({
+    add_to_cart: {
+      description: 'Add product to shopping cart',
+      parameters: {
+        type: 'object',
+        properties: {
+          productId: { type: 'string' },
+          quantity: { type: 'number', default: 1 }
+        },
+        required: ['productId']
+      },
+      execute: async ({ productId, quantity = 1 }) => {
+        const product = await fetchProduct(productId);
+        const item = { ...product, quantity };
+        setCart(prev => [...prev, item]);
+        setTotal(prev => prev + product.price * quantity);
+        return `Added ${product.name} x${quantity} to cart`;
+      }
+    },
+
+    checkout: {
+      description: 'Process checkout',
+      parameters: {
+        type: 'object',
+        properties: {
+          paymentMethod: { type: 'string', enum: ['card', 'paypal'] }
+        },
+        required: ['paymentMethod']
+      },
+      execute: async ({ paymentMethod }) => {
+        const orderId = await processPayment(cart, paymentMethod);
+        setCart([]);
+        setTotal(0);
+        return `Order ${orderId} placed successfully!`;
+      }
+    }
+  });
+
+  return (
+    <div>
+      <h2>Shopping Cart ({cart.length} items)</h2>
+      {cart.map(item => (
+        <div key={item.id}>
+          {item.name} x{item.quantity} - ${item.price}
+        </div>
+      ))}
+      <div>Total: ${total}</div>
+    </div>
+  );
+}
+```
+
+### Task Management 任务管理
+```tsx
+function TaskManager() {
+  const [tasks, setTasks] = useState([]);
+  const [filter, setFilter] = useState('all');
+
+  useADKUITools({
+    create_task: {
+      description: 'Create a new task',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+          dueDate: { type: 'string', format: 'date' }
+        },
+        required: ['title']
+      },
+      execute: async ({ title, priority = 'medium', dueDate }) => {
+        const task = {
+          id: Date.now(),
+          title,
+          priority,
+          dueDate,
+          completed: false,
+          createdAt: new Date().toISOString()
+        };
+        setTasks(prev => [...prev, task]);
+        return `Created task: ${title} (${priority} priority)`;
+      }
+    },
+
+    complete_task: {
+      description: 'Mark task as completed',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'number' }
+        },
+        required: ['taskId']
+      },
+      execute: async ({ taskId }) => {
+        setTasks(prev => prev.map(task => 
+          task.id === taskId ? { ...task, completed: true } : task
+        ));
+        const task = tasks.find(t => t.id === taskId);
+        return `Completed task: ${task?.title}`;
+      }
+    },
+
+    filter_tasks: {
+      description: 'Filter tasks by status',
+      parameters: {
+        type: 'object',
+        properties: {
+          status: { type: 'string', enum: ['all', 'pending', 'completed'] }
+        },
+        required: ['status']
+      },
+      execute: async ({ status }) => {
+        setFilter(status);
+        const filteredCount = status === 'all' 
+          ? tasks.length 
+          : tasks.filter(t => status === 'completed' ? t.completed : !t.completed).length;
+        return `Showing ${filteredCount} ${status} tasks`;
+      }
+    }
+  });
+
+  const filteredTasks = tasks.filter(task => {
+    if (filter === 'completed') return task.completed;
+    if (filter === 'pending') return !task.completed;
+    return true;
+  });
+
+  return (
+    <div>
+      <h2>Task Manager</h2>
+      <div>Filter: {filter} ({filteredTasks.length} tasks)</div>
+      {filteredTasks.map(task => (
+        <div key={task.id} className={task.completed ? 'completed' : 'pending'}>
+          <h3>{task.title}</h3>
+          <p>Priority: {task.priority}</p>
+          {task.dueDate && <p>Due: {task.dueDate}</p>}
+          <p>Status: {task.completed ? '✅ Completed' : '⏳ Pending'}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+## CONNECTING WITH ADK AGENTS ADK 智能体连接
+
+### Python ADK Agent 配置
+```python
+from adk.agents.llm_agent import LlmAgent
+from adk.tools.mcp_tool.mcp_toolset import MCPToolset
+from adk.tools.mcp_tool.mcp_session_manager import StreamableHTTPConnectionParams
+
+# 连接到 Next.js MCP 服务器
+toolset = MCPToolset(
+    connection_params=StreamableHTTPConnectionParams(
+        url="http://localhost:3000/api/mcp"  # Next.js 应用的 MCP 端点
+    )
+)
+
+# 创建智能体
+agent = LlmAgent(
+    model="gemini-2.0-flash",
+    name="frontend_agent",
+    instruction="You can call frontend tools to update UI and interact with users",
+    tools=[toolset]
+)
+
+# 使用智能体
+response = agent.execute("What's the weather in Tokyo?")
+# 智能体会调用 get_weather 工具，前端 UI 会实时更新
+```
+
+## TROUBLESHOOTING 常见问题
+
+### 1. 工具没有注册
+确保：
+- ✅ 已设置 ADKUIProvider
+- ✅ 组件在 'use client' 下运行
+- ✅ MCP 端点正确配置
+- ✅ useADKUITool 在组件内调用
+
+### 2. UI 没有更新
+检查：
+- ✅ 使用 useState 管理状态
+- ✅ execute 函数中调用 setState
+- ✅ 组件正确渲染状态
+
+### 3. 类型错误
+确保：
+- ✅ 安装 @types/react
+- ✅ parameters 使用正确的 JSON Schema
+- ✅ execute 函数参数类型匹配
+
+### 4. MCP 连接失败
+检查：
+- ✅ Next.js 应用在正确端口运行
+- ✅ /api/mcp 端点返回 200 状态
+- ✅ ADK 智能体连接 URL 正确
+
+## BEST PRACTICES 最佳实践
+
+### 1. 工具命名
+- 使用动词_名词格式: get_weather, add_task, send_email
+- 描述要清晰具体
+- 参数名要有意义
+
+### 2. 状态管理
+- 每个工具对应的状态要独立
+- 使用合适的初始值
+- 考虑加载状态
+
+### 3. 错误处理
+```tsx
+useADKUITool('risky_operation', {
+  description: 'An operation that might fail',
+  parameters: { /* ... */ },
+  execute: async (args) => {
+    try {
+      const result = await riskyOperation(args);
+      setSuccess(true);
+      return `Operation successful: ${result}`;
+    } catch (error) {
+      setError(error.message);
+      return `Operation failed: ${error.message}`;
+    }
+  }
+});
+```
+
+### 4. 性能优化
+```tsx
+// 使用 useMemo 优化重计算
+const expensiveData = useMemo(() => {
+  return processLargeData(rawData);
+}, [rawData]);
+
+// 使用 useCallback 优化函数
+const handleData = useCallback((data) => {
+  setProcessedData(processData(data));
+}, []);
+```
+
+## JSON SCHEMA PATTERNS 常用模式
+
+### 基础类型
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": { "type": "string", "description": "Text input" },
+    "number": { "type": "number", "description": "Numeric input" },
+    "boolean": { "type": "boolean", "description": "True/false" },
+    "date": { "type": "string", "format": "date", "description": "Date in YYYY-MM-DD" }
+  },
+  "required": ["text"]
+}
+```
+
+### 枚举选择
+```json
+{
+  "type": "object",
+  "properties": {
+    "status": { 
+      "type": "string", 
+      "enum": ["pending", "completed", "cancelled"],
+      "description": "Task status"
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["low", "medium", "high"],
+      "default": "medium"
+    }
+  }
+}
+```
+
+### 数组参数
+```json
+{
+  "type": "object",
+  "properties": {
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of tags"
+    },
+    "coordinates": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Latitude and longitude"
+    }
+  }
+}
+```
+
+### 嵌套对象
+```json
+{
+  "type": "object",
+  "properties": {
+    "user": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "age": { "type": "number", "minimum": 0 }
+      },
+      "required": ["name", "email"]
+    }
+  }
+}
+```
+
+## COMPLETE MINIMAL EXAMPLE 完整最小示例
+
+这是一个完整的、可运行的最小示例：
+
+### 1. package.json
+```json
+{
+  "name": "adkui-example",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build"
+  },
+  "dependencies": {
+    "adkui-nextjs": "^0.1.0",
+    "next": "^15.0.0",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0"
+  }
+}
+```
+
+### 2. app/layout.tsx
+```tsx
+import { ADKUIProvider } from 'adkui-nextjs';
+
+export default function RootLayout({ children }) {
+  return (
+    <html>
+      <body>
+        <ADKUIProvider>
+          {children}
+        </ADKUIProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+### 3. app/page.tsx
+```tsx
+'use client';
+import { useADKUITool } from 'adkui-nextjs';
+import { useState } from 'react';
+
+export default function Home() {
+  const [message, setMessage] = useState('');
+
+  useADKUITool('say_hello', {
+    description: 'Display a greeting message',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Name to greet' }
+      },
+      required: ['name']
+    },
+    execute: async ({ name }) => {
+      const greeting = `Hello, ${name}!`;
+      setMessage(greeting);
+      return greeting;
+    }
+  });
+
+  return (
+    <div>
+      <h1>ADKUI Demo</h1>
+      {message && <p>{message}</p>}
+      <p>等待 AI 智能体调用 say_hello 工具...</p>
+    </div>
+  );
+}
+```
+
+### 4. app/api/mcp/route.ts
+```tsx
+import { handleMCPRequest } from 'adkui-nextjs/server';
+
+export async function POST(request) {
+  return handleMCPRequest(request, { tools: {} });
+}
+
+export async function GET() {
+  return Response.json({ status: 'MCP Server Ready' });
+}
+```
+
+### 5. 运行
+```bash
+npm install
+npm run dev
+# 访问 http://localhost:3000
+# MCP 端点: http://localhost:3000/api/mcp
+```
+
+## TYPESCRIPT TYPES TypeScript 类型
+
+```typescript
+import type {
+  ToolDefinition,
+  ToolCallback,
+  UseADKUIToolOptions,
+  ADKUIContextValue,
+  JSONSchema
+} from 'adkui-nextjs';
+
+// 工具定义
+interface MyToolArgs {
+  city: string;
+  units?: 'celsius' | 'fahrenheit';
+}
+
+const toolDef: ToolDefinition<MyToolArgs> = {
+  description: 'Get weather',
+  parameters: {
+    type: 'object',
+    properties: {
+      city: { type: 'string' },
+      units: { type: 'string', enum: ['celsius', 'fahrenheit'] }
+    },
+    required: ['city']
+  },
+  execute: async ({ city, units = 'celsius' }) => {
+    // TypeScript 会推断参数类型
+    return `Weather in ${city}`;
+  }
+};
+```
+
+这份文档涵盖了 ADKUI Next.js SDK 的所有核心概念和使用模式。AI 模型可以参考这些示例快速上手并帮助用户实现各种功能。

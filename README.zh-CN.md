@@ -2,6 +2,10 @@
 
 <div align="center">
 
+**🌐 Language / 语言**
+
+[![English](https://img.shields.io/badge/English-Available-green?style=flat-square)](README.md) • [![中文](https://img.shields.io/badge/中文-当前-blue?style=flat-square)](README.zh-CN.md)
+
 ![ADKUI Next.js Banner](https://img.shields.io/badge/ADKUI-Next.js-0070f3?style=for-the-badge&logo=next.js&logoColor=white)
 
 [![NPM 版本](https://img.shields.io/npm/v/adkui-nextjs?style=flat-square&color=cb0000)](https://npmjs.com/package/adkui-nextjs)
