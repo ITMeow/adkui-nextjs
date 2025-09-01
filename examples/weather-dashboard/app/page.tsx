@@ -33,16 +33,16 @@ export default function HomePage() {
 
   // Listen for get_weather tool calls and automatically update the UI
   useToolCallEvent('get_weather', (args, result) => {
-    console.log('🌤️ Weather tool called:', { args, result });
     // Extract city from args and temperature from result
     const { city } = args;
-    const temperature = Math.floor(Math.random() * 41); // Generate frontend temperature for UI effect
+    // Parse temperature from the result string (e.g., "南宁 今天阳光明媚啊，温度是 10 度!")
+    const temperatureMatch = result.match(/温度是\s*(\d+)\s*度/);
+    const temperature = temperatureMatch ? parseInt(temperatureMatch[1]) : Math.floor(Math.random() * 41);
     setWeather({ city, temperature });
   });
 
   // Listen for get_user_location tool calls and automatically update the UI
   useToolCallEvent('get_user_location', (args, result) => {
-    console.log('📍 Location tool called:', { args, result });
     // Extract location from result
     const { location: locationName } = result;
     setLocation({ location: locationName });

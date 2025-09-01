@@ -1,6 +1,6 @@
 {
   "name": "adkui-weather-dashboard-example",
-  "version": "1.0.0", 
+  "version": "1.0.0",
   "description": "Weather dashboard example showcasing ADKUI Next.js SDK integration",
   "private": true,
   "scripts": {

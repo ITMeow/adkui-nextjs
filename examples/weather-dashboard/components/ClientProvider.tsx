@@ -10,7 +10,7 @@ export default function ClientProvider({
   return (
     <ADKUIProvider 
       mcpEndpoint="/api/mcp"  // Use local MCP endpoint, not localhost:8000
-      debug={true}
+      debug={false}
     >
       {children}
     </ADKUIProvider>
